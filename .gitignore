@@ -1,0 +1,17 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Runtime & Logs
+*.log
+npm-debug.log*
+.env
+.env.local
+tmp/
+.tmp/
+
+# Node (zero-dependency app, ignore accidental installs)
+node_modules/
+coverage/

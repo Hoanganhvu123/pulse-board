@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PulseBoard v1.0.0 — AI Agent Run Ledger &amp; Spend Circuit-Breaker</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2309090B'/%3E%3Cpath d='M5 17h5l3-7 5 12 3-5h6' fill='none' stroke='%23FFFFFF' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='17' r='2.5' fill='%23DC2626'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Command Bar -->
+    <header class="topbar" role="banner">
+      <div class="topbar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+            <rect width="24" height="24" rx="5" fill="#09090B" />
+            <path
+              d="M4 13h3.6l2.3-5.2 3.8 8.4 2.1-3.2H20"
+              stroke="#FFFFFF"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="19" cy="13" r="1.9" fill="#DC2626" />
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1>PulseBoard</h1>
+            <span class="version-tag">v1.0.0</span>
+          </div>
+          <p class="brand-subtitle">AI Agent Run Ledger · Spend Cap Circuit-Breaker · HMAC-SHA256 Webhook Lab</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button
+          id="connection-pill"
+          type="button"
+          class="conn-pill conn-sandbox"
+          title="Configure PyForge backend connection"
+          data-testid="connection-pill"
+        >
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="connection-pill-label">LOCAL SANDBOX</span>
+        </button>
+
+        <button
+          id="simulate-run-btn"
+          type="button"
+          class="btn btn-primary"
+          data-testid="simulate-run-btn"
+        >
+          + Simulate Agent Run
+        </button>
+
+        <button
+          id="auth-open-btn"
+          type="button"
+          class="btn btn-secondary"
+          data-testid="auth-open-btn"
+        >
+          Sign In
+        </button>
+
+        <button
+          id="logout-btn"
+          type="button"
+          class="btn btn-ghost hidden"
+          data-testid="logout-btn"
+        >
+          Logout
+        </button>
+      </div>
+    </header>
+
+    <main class="main-container" role="main">
+      <!-- Spend Cap Circuit-Breaker Banner -->
+      <section
+        id="breaker-banner"
+        class="card breaker-banner state-ok"
+        aria-live="polite"
+        data-testid="breaker-banner"
+      >
+        <div class="breaker-top">
+          <div class="breaker-status-group">
+            <span id="breaker-state-badge" class="badge badge-ok" data-testid="breaker-state-badge">
+              CIRCUIT OK
+            </span>
+            <h2 class="breaker-heading">Hard Daily Spend Cap Circuit-Breaker</h2>
+            <span id="breaker-readout" class="breaker-readout tabular-nums" data-testid="breaker-readout">
+              $0.0000 / $2.50 (0.0%)
+            </span>
+          </div>
+
+          <div class="breaker-controls">
+            <form id="cap-form" class="cap-form" novalidate>
+              <label for="cap-input" class="cap-label">Cap ($)</label>
+              <input
+                id="cap-input"
+                type="number"
+                step="0.25"
+                min="0.10"
+                max="10000"
+                value="2.50"
+                class="input input-cap tabular-nums"
+                aria-label="Hard Daily Spend Cap in USD"
+                data-testid="cap-input"
+              />
+              <button id="cap-apply-btn" type="submit" class="btn btn-secondary btn-sm" data-testid="cap-apply-btn">
+                Apply Cap
+              </button>
+            </form>
+
+            <div class="cap-presets" role="group" aria-label="Quick spend cap presets">
+              <button type="button" class="chip-btn tabular-nums" data-cap-preset="1.5">$1.50</button>
+              <button type="button" class="chip-btn tabular-nums" data-cap-preset="2.0">$2.00</button>
+              <button type="button" class="chip-btn tabular-nums" data-cap-preset="2.5">$2.50</button>
+              <button type="button" class="chip-btn tabular-nums" data-cap-preset="5.0">$5.00</button>
+            </div>
+
+            <div class="breaker-actions">
+              <button id="reset-ledger-btn" type="button" class="btn btn-ghost btn-sm" data-testid="reset-ledger-btn">
+                Reset Ledger
+              </button>
+              <button id="restore-seed-btn" type="button" class="btn btn-ghost btn-sm" data-testid="restore-seed-btn">
+                Load Seed
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="breaker-meter">
+          <div id="breaker-meter-fill" class="meter-fill" style="width: 0%;"></div>
+          <span class="meter-warn-marker" title="80% WARN threshold"></span>
+        </div>
+
+        <div class="breaker-footer">
+          <p id="breaker-message" class="breaker-message" data-testid="breaker-message">
+            Spend is within safe threshold (&lt;80%). Automatic WARN at 80%, automatic HALT of paid runs at 100%.
+          </p>
+          <span id="breaker-remaining" class="breaker-remaining tabular-nums">
+            Remaining: $2.5000
+          </span>
+        </div>
+      </section>
+
+      <!-- KPI Summary Strip -->
+      <section class="kpi-grid" aria-label="Key telemetry metrics">
+        <article class="card kpi-card">
+          <span class="kpi-label">Daily Spend</span>
+          <strong id="kpi-spend" class="kpi-value tabular-nums">$0.0000</strong>
+          <span id="kpi-spend-sub" class="kpi-sub tabular-nums">Avg $0.0000 / run</span>
+        </article>
+
+        <article class="card kpi-card">
+          <span class="kpi-label">Total Agent Runs</span>
+          <strong id="kpi-runs" class="kpi-value tabular-nums">0</strong>
+          <span id="kpi-runs-sub" class="kpi-sub tabular-nums">0 pass · 0 warn · 0 fail</span>
+        </article>
+
+        <article class="card kpi-card">
+          <span class="kpi-label">Pass Rate</span>
+          <strong id="kpi-pass-rate" class="kpi-value tabular-nums">0.0%</strong>
+          <span id="kpi-pass-sub" class="kpi-sub tabular-nums">Target SLA ≥ 80%</span>
+        </article>
+
+        <article class="card kpi-card">
+          <span class="kpi-label">Avg / P95 Latency</span>
+          <strong id="kpi-latency" class="kpi-value tabular-nums">0 ms</strong>
+          <span id="kpi-latency-sub" class="kpi-sub tabular-nums">P95 0 ms · 0 tokens</span>
+        </article>
+      </section>
+
+      <!-- Subtractive SVG Telemetry Row -->
+      <section class="telemetry-grid" aria-label="Subtractive SVG Telemetry">
+        <article class="card chart-card">
+          <header class="card-head">
+            <div>
+              <h3>Spend by Model</h3>
+              <p class="card-caption">USD cost distribution &amp; share</p>
+            </div>
+            <span id="chart-model-count" class="meta-pill tabular-nums">0 models</span>
+          </header>
+          <div id="svg-spend-by-model" class="svg-slot" data-testid="svg-spend-by-model"></div>
+        </article>
+
+        <article class="card chart-card">
+          <header class="card-head">
+            <div>
+              <h3>Latency Sparkline</h3>
+              <p class="card-caption">Chronological run duration + P95 line</p>
+            </div>
+            <span id="chart-p95-badge" class="meta-pill tabular-nums">P95 0 ms</span>
+          </header>
+          <div id="svg-latency-sparkline" class="svg-slot" data-testid="svg-latency-sparkline"></div>
+        </article>
+
+        <article class="card chart-card">
+          <header class="card-head">
+            <div>
+              <h3>Pass Rate Ring</h3>
+              <p class="card-caption">Run outcome reliability breakdown</p>
+            </div>
+            <span id="chart-pass-badge" class="meta-pill tabular-nums">0% pass</span>
+          </header>
+          <div id="svg-pass-rate-ring" class="svg-slot" data-testid="svg-pass-rate-ring"></div>
+        </article>
+      </section>
+
+      <!-- Main Operational Grid -->
+      <section class="workspace-grid">
+        <!-- Left Column: Agent Run Ledger -->
+        <article class="card panel-card ledger-panel">
+          <header class="panel-head">
+            <div>
+              <h2>Agent Run Ledger</h2>
+              <p id="ledger-sync-meta" class="card-caption">
+                Local Sandbox ledger · Sign in to PyForge to auto-sync <code>pb_agent_runs</code>
+              </p>
+            </div>
+            <div class="export-group">
+              <button id="export-csv-btn" type="button" class="btn btn-secondary btn-sm" data-testid="export-csv-btn">
+                Export CSV
+              </button>
+              <button id="export-json-btn" type="button" class="btn btn-secondary btn-sm" data-testid="export-json-btn">
+                Export JSON
+              </button>
+            </div>
+          </header>
+
+          <div class="ledger-toolbar">
+            <input
+              id="ledger-search"
+              type="search"
+              class="input input-search"
+              placeholder="Search agent, model, trace ID, summary..."
+              aria-label="Search agent runs"
+              data-testid="ledger-search"
+            />
+
+            <div class="status-filter-group" role="group" aria-label="Filter runs by status">
+              <button type="button" class="filter-pill is-active" data-status-filter="all">All</button>
+              <button type="button" class="filter-pill" data-status-filter="pass">Pass</button>
+              <button type="button" class="filter-pill" data-status-filter="warn">Warn</button>
+              <button type="button" class="filter-pill" data-status-filter="fail">Fail</button>
+            </div>
+
+            <div class="sim-model-wrap">
+              <label for="sim-model-select" class="sr-only">Model for simulated run</label>
+              <select id="sim-model-select" class="select" aria-label="Model for simulated run" data-testid="sim-model-select">
+                <option value="auto">Next Sim: Auto (Paid)</option>
+                <option value="claude-3.7-sonnet">claude-3.7-sonnet</option>
+                <option value="gpt-4.1">gpt-4.1</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                <option value="deepseek-r1">deepseek-r1</option>
+                <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+                <option value="pyforge-local">pyforge-local ($0 free)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="ledger-table" aria-label="AI Agent Run Ledger">
+              <thead>
+                <tr>
+                  <th>Agent &amp; Trace</th>
+                  <th>Model</th>
+                  <th class="num-col">Tokens (In/Out)</th>
+                  <th class="num-col">Cost</th>
+                  <th class="num-col">Latency</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-tbody" data-testid="ledger-tbody"></tbody>
+            </table>
+          </div>
+
+          <footer class="panel-footer">
+            <span id="ledger-count-label" class="muted-text tabular-nums">Showing 0 of 0 runs</span>
+            <span id="ledger-inline-status" class="inline-status" aria-live="polite"></span>
+          </footer>
+        </article>
+
+        <!-- Right Column: HMAC-SHA256 Webhook Lab + PyForge Audit Logs -->
+        <div class="side-stack">
+          <!-- HMAC-SHA256 Webhook Lab -->
+          <article class="card panel-card webhook-panel">
+            <header class="panel-head">
+              <div>
+                <h2>HMAC-SHA256 Webhook Lab</h2>
+                <p class="card-caption">Sign &amp; dry-run budget alerts with <code>X-PyForge-Signature</code></p>
+              </div>
+              <span id="webhook-mode-pill" class="meta-pill">WEB CRYPTO SANDBOX</span>
+            </header>
+
+            <form id="webhook-form" class="webhook-form">
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="webhook-name">Webhook Name</label>
+                  <input
+                    id="webhook-name"
+                    type="text"
+                    class="input"
+                    value="Spend Cap Alert Sink"
+                    placeholder="Spend Cap Alert Sink"
+                    required
+                    data-testid="webhook-name"
+                  />
+                </div>
+                <div class="field">
+                  <label for="webhook-event">Event Type</label>
+                  <select id="webhook-event" class="select" data-testid="webhook-event">
+                    <option value="budget.threshold.reached">budget.threshold.reached</option>
+                    <option value="budget.circuit_halt">budget.circuit_halt</option>
+                    <option value="run.failed">run.failed</option>
+                    <option value="webhook.test">webhook.test</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="webhook-url">Target Endpoint URL</label>
+                <input
+                  id="webhook-url"
+                  type="url"
+                  class="input mono"
+                  value="https://ops.pulseboard.dev/hooks/spend-cap"
+                  placeholder="https://ops.example.com/webhooks/pulseboard"
+                  required
+                  data-testid="webhook-url"
+                />
+              </div>
+
+              <div class="webhook-form-actions">
+                <button id="webhook-create-btn" type="submit" class="btn btn-primary btn-sm" data-testid="webhook-create-btn">
+                  Add Webhook
+                </button>
+                <span id="webhook-status" class="inline-status" aria-live="polite"></span>
+              </div>
+            </form>
+
+            <div id="webhook-list" class="webhook-list" data-testid="webhook-list"></div>
+
+            <!-- Dry-Run Signature Inspector -->
+            <div id="webhook-test-output" class="sig-inspector hidden" data-testid="webhook-test-output">
+              <div class="sig-inspector-head">
+                <span class="badge badge-ok" id="webhook-dryrun-badge">HMAC-SHA256 DRY-RUN VERIFIED</span>
+                <button id="copy-sig-btn" type="button" class="btn btn-ghost btn-xs">Copy Header</button>
+              </div>
+              <div class="sig-header-box">
+                <span class="sig-label">Signed HTTP Header</span>
+                <code id="webhook-signature-value" class="sig-code" data-testid="webhook-signature-value"></code>
+              </div>
+              <div class="sig-payload-box">
+                <span class="sig-label">Canonical Signed Payload</span>
+                <pre id="webhook-payload-pre" class="code-pre"></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- Live PyForge Audit Log Viewer -->
+          <article class="card panel-card audit-panel">
+            <header class="panel-head">
+              <div>
+                <h2>Audit Log Stream</h2>
+                <p id="audit-subtitle" class="card-caption">Live telemetry from <code>GET /api/logs?limit=50</code></p>
+              </div>
+              <div class="audit-controls">
+                <select id="audit-filter" class="select select-sm" aria-label="Filter audit logs">
+                  <option value="">All events</option>
+                  <option value="auth.register">auth.register</option>
+                  <option value="auth.login">auth.login</option>
+                  <option value="db.table_created">db.table_created</option>
+                  <option value="db.record_inserted">db.record_inserted</option>
+                  <option value="webhook.created">webhook.created</option>
+                  <option value="webhook.tested">webhook.tested</option>
+                </select>
+                <button id="audit-refresh-btn" type="button" class="btn btn-secondary btn-sm" data-testid="audit-refresh-btn">
+                  Refresh
+                </button>
+              </div>
+            </header>
+
+            <div id="audit-log-list" class="audit-list" data-testid="audit-log-list"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- PyForge Auth & Connection Modal -->
+  <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" data-testid="auth-modal">
+    <div class="modal-card">
+      <header class="modal-head">
+        <div>
+          <h2 id="auth-modal-title">Connect PyForge Backend</h2>
+          <p class="card-caption">Authenticate to sync <code>pb_agent_runs</code>, live webhooks &amp; audit logs</p>
+        </div>
+        <button id="auth-close-btn" type="button" class="icon-close" aria-label="Close modal">&times;</button>
+      </header>
+
+      <div class="field">
+        <label for="auth-url">PyForge Base URL</label>
+        <div class="url-row">
+          <input
+            id="auth-url"
+            type="url"
+            class="input mono"
+            value="http://127.0.0.1:7130"
+            placeholder="http://127.0.0.1:7130"
+            data-testid="auth-url"
+          />
+          <button id="auth-check-health-btn" type="button" class="btn btn-secondary btn-sm">Ping</button>
+        </div>
+      </div>
+
+      <div id="auth-signed-in-view" class="signed-in-box hidden">
+        <div class="signed-in-meta">
+          <strong id="modal-user-name">User</strong>
+          <span id="modal-user-email" class="muted-text"></span>
+          <span id="modal-user-role" class="badge badge-neutral">user</span>
+        </div>
+        <div class="modal-actions">
+          <button id="modal-sync-btn" type="button" class="btn btn-primary btn-sm">Sync Ledger Now</button>
+          <button id="modal-logout-btn" type="button" class="btn btn-danger-outline btn-sm">Sign Out</button>
+        </div>
+      </div>
+
+      <div id="auth-form-view">
+        <div class="auth-tabs" role="tablist">
+          <button id="tab-login" type="button" role="tab" aria-selected="true" class="auth-tab is-active" data-auth-mode="login">
+            Sign In
+          </button>
+          <button id="tab-register" type="button" role="tab" aria-selected="false" class="auth-tab" data-auth-mode="register">
+            Register
+          </button>
+        </div>
+
+        <form id="auth-form" class="auth-form">
+          <div id="display-name-field" class="field hidden">
+            <label for="auth-display-name">Display Name</label>
+            <input
+              id="auth-display-name"
+              type="text"
+              class="input"
+              placeholder="Alex Rivera"
+              autocomplete="name"
+              data-testid="auth-display-name"
+            />
+          </div>
+
+          <div class="field">
+            <label for="auth-email">Email</label>
+            <input
+              id="auth-email"
+              type="email"
+              class="input"
+              placeholder="ops@pulseboard.dev"
+              autocomplete="email"
+              required
+              data-testid="auth-email"
+            />
+          </div>
+
+          <div class="field">
+            <label for="auth-password">Password (min 6 chars)</label>
+            <input
+              id="auth-password"
+              type="password"
+              class="input"
+              placeholder="••••••••"
+              minlength="6"
+              autocomplete="current-password"
+              required
+              data-testid="auth-password"
+            />
+          </div>
+
+          <div class="modal-actions">
+            <button id="auth-submit-btn" type="submit" class="btn btn-primary" data-testid="auth-submit-btn">
+              Sign In to PyForge
+            </button>
+            <button id="auth-sandbox-btn" type="button" class="btn btn-ghost">
+              Stay in Local Sandbox
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <p id="auth-status" class="auth-status" aria-live="polite" data-testid="auth-status"></p>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

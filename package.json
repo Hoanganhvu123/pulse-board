@@ -1,0 +1,26 @@
+{
+  "name": "pulse-board",
+  "version": "1.0.0",
+  "description": "Zero-dependency AI Agent Run Ledger, Spend Cap Circuit-Breaker & HMAC-SHA256 Webhook Lab built on PyForge",
+  "type": "module",
+  "license": "MIT",
+  "author": "Hoanganhvu123",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check server.mjs src/core.js src/pyforge.js src/telemetry_svg.js src/app.js",
+    "test": "node --test tests/core.test.mjs"
+  },
+  "keywords": [
+    "ai-agents",
+    "observability",
+    "spend-cap",
+    "circuit-breaker",
+    "webhooks",
+    "hmac-sha256",
+    "pyforge",
+    "zero-dependency"
+  ]
+}
